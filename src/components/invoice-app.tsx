@@ -166,9 +166,6 @@ export function InvoiceApp() {
   const [authError, setAuthError] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [recoveryMode, setRecoveryMode] = useState(false);
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [isReady, setIsReady] = useState(false);
   const [invoiceDate, setInvoiceDate] = useState("");
@@ -243,13 +240,7 @@ export function InvoiceApp() {
   useEffect(() => {
     setIsReady(true);
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setRecoveryMode(true);
-        setAuthMode("login");
-        setAuthMessage("Set a new password to finish recovering your account.");
-        setAuthError(false);
-      }
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
     });
 
@@ -364,69 +355,6 @@ export function InvoiceApp() {
     }
   }
 
-  async function sendPasswordReset() {
-    if (!authEmail.trim()) {
-      setAuthError(true);
-      setAuthMessage("Enter your email first, then click Forgot password.");
-      return;
-    }
-
-    setAuthLoading(true);
-    setAuthMessage("");
-    setAuthError(false);
-
-    try {
-      const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
-      const { error } = await supabase.auth.resetPasswordForEmail(authEmail.trim(), {
-        redirectTo,
-      });
-
-      if (error) {
-        setAuthError(true);
-        setAuthMessage(getFriendlyAuthError(error.message, "Password reset failed."));
-        return;
-      }
-
-      setAuthMessage("Password reset email sent. Open the link and set a new password.");
-    } finally {
-      setAuthLoading(false);
-    }
-  }
-
-  async function updatePassword() {
-    if (!newPassword || newPassword.length < 6) {
-      setAuthError(true);
-      setAuthMessage("Password must be at least 6 characters long.");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setAuthError(true);
-      setAuthMessage("Passwords do not match.");
-      return;
-    }
-
-    setAuthLoading(true);
-    setAuthMessage("");
-    setAuthError(false);
-
-    try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        setAuthError(true);
-        setAuthMessage(getFriendlyAuthError(error.message, "Could not update password."));
-        return;
-      }
-
-      setRecoveryMode(false);
-      setNewPassword("");
-      setConfirmPassword("");
-      setAuthMessage("Password updated successfully. You can now use your new password.");
-    } finally {
-      setAuthLoading(false);
-    }
-  }
-
   async function logout() {
     await supabase.auth.signOut();
     setAuthPassword("");
@@ -530,7 +458,7 @@ export function InvoiceApp() {
     );
   }
 
-  if (!user || recoveryMode) {
+  if (!user) {
     return (
       <section className="grid min-h-screen place-items-center px-6 py-10">
         <div className="w-full max-w-md rounded-lg border border-[#d6e2f0] bg-white p-8 shadow-[0_18px_45px_rgba(31,73,125,0.12)]">
@@ -542,156 +470,92 @@ export function InvoiceApp() {
             </div>
           </div>
 
-          {!recoveryMode ? (
-            <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-[#eef4fb] p-1">
-              <button
-                type="button"
-                className={`rounded-md px-3 py-2 text-sm font-bold transition ${authMode === "login" ? "bg-white text-[#0b3f70] shadow-sm" : "text-[#52637a]"}`}
-                onClick={() => {
-                  setAuthMode("login");
-                  setAuthMessage("");
-                  setAuthError(false);
-                }}
-              >
-                Login
-              </button>
-              <button
-                type="button"
-                className={`rounded-md px-3 py-2 text-sm font-bold transition ${authMode === "register" ? "bg-white text-[#0b3f70] shadow-sm" : "text-[#52637a]"}`}
-                onClick={() => {
-                  setAuthMode("register");
-                  setAuthMessage("");
-                  setAuthError(false);
-                }}
-              >
-                Register
-              </button>
-            </div>
-          ) : null}
+          <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-[#eef4fb] p-1">
+            <button
+              type="button"
+              className={`rounded-md px-3 py-2 text-sm font-bold transition ${authMode === "login" ? "bg-white text-[#0b3f70] shadow-sm" : "text-[#52637a]"}`}
+              onClick={() => {
+                setAuthMode("login");
+                setAuthMessage("");
+                setAuthError(false);
+              }}
+            >
+              Login
+            </button>
+            <button
+              type="button"
+              className={`rounded-md px-3 py-2 text-sm font-bold transition ${authMode === "register" ? "bg-white text-[#0b3f70] shadow-sm" : "text-[#52637a]"}`}
+              onClick={() => {
+                setAuthMode("register");
+                setAuthMessage("");
+                setAuthError(false);
+              }}
+            >
+              Register
+            </button>
+          </div>
 
-          {recoveryMode ? (
-            <>
-              <label className="mb-2 block text-xs font-bold uppercase text-[#52637a]" htmlFor="new-password">New password</label>
-              <input
-                id="new-password"
-                className="mb-4 w-full rounded border border-[#c8d6e6] px-3 py-2"
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-              />
-              <label className="mb-2 block text-xs font-bold uppercase text-[#52637a]" htmlFor="confirm-password">Confirm password</label>
-              <input
-                id="confirm-password"
-                className="w-full rounded border border-[#c8d6e6] px-3 py-2"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    void updatePassword();
-                  }
-                }}
-              />
+          <label className="mb-2 block text-xs font-bold uppercase text-[#52637a]" htmlFor="auth-email">Email</label>
+          <input
+            id="auth-email"
+            className="mb-4 w-full rounded border border-[#c8d6e6] px-3 py-2"
+            type="email"
+            value={authEmail}
+            onChange={(event) => setAuthEmail(event.target.value)}
+          />
 
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <button
-                  className="rounded bg-[#1769aa] px-4 py-2 font-bold text-white transition hover:bg-[#0b5b98] disabled:cursor-not-allowed disabled:opacity-60"
-                  type="button"
-                  disabled={authLoading}
-                  onClick={updatePassword}
-                >
-                  {authLoading ? "Updating..." : "Save new password"}
-                </button>
-                <button
-                  className="rounded border border-[#c8d6e6] px-4 py-2 font-bold text-[#33516e] transition hover:bg-[#eef4fb] disabled:cursor-not-allowed disabled:opacity-60"
-                  type="button"
-                  disabled={authLoading}
-                  onClick={() => {
-                    setRecoveryMode(false);
-                    setAuthMessage("");
-                  }}
-                >
-                  Back to login
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <label className="mb-2 block text-xs font-bold uppercase text-[#52637a]" htmlFor="auth-email">Email</label>
-              <input
-                id="auth-email"
-                className="mb-4 w-full rounded border border-[#c8d6e6] px-3 py-2"
-                type="email"
-                value={authEmail}
-                onChange={(event) => setAuthEmail(event.target.value)}
-              />
+          <label className="mb-2 block text-xs font-bold uppercase text-[#52637a]" htmlFor="auth-password">Password</label>
+          <input
+            id="auth-password"
+            className="w-full rounded border border-[#c8d6e6] px-3 py-2"
+            type="password"
+            value={authPassword}
+            onChange={(event) => setAuthPassword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void (authMode === "login" ? login() : register());
+              }
+            }}
+          />
 
-              <label className="mb-2 block text-xs font-bold uppercase text-[#52637a]" htmlFor="auth-password">Password</label>
-              <input
-                id="auth-password"
-                className="w-full rounded border border-[#c8d6e6] px-3 py-2"
-                type="password"
-                value={authPassword}
-                onChange={(event) => setAuthPassword(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    void (authMode === "login" ? login() : register());
-                  }
-                }}
-              />
+          <button
+            className="mt-5 flex w-full items-center justify-center gap-3 rounded border border-[#c8d6e6] bg-white px-4 py-2.5 font-bold text-[#33516e] transition hover:bg-[#f6f9fd] disabled:cursor-not-allowed disabled:opacity-60"
+            type="button"
+            onClick={continueWithGoogle}
+            disabled={authLoading || googleLoading}
+          >
+            {googleLoading ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1769aa] border-t-transparent" />
+                Connecting with Google...
+              </span>
+            ) : (
+              <>
+                <GoogleMark />
+                Continue with Google
+              </>
+            )}
+          </button>
 
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  className="text-xs font-bold text-[#1769aa] underline decoration-[#9fc2e3] underline-offset-2 hover:text-[#0b5b98]"
-                  onClick={sendPasswordReset}
-                  disabled={authLoading || googleLoading}
-                >
-                  Forgot password?
-                </button>
-              </div>
-
-              <button
-                className="mt-5 flex w-full items-center justify-center gap-3 rounded border border-[#c8d6e6] bg-white px-4 py-2.5 font-bold text-[#33516e] transition hover:bg-[#f6f9fd] disabled:cursor-not-allowed disabled:opacity-60"
-                type="button"
-                onClick={continueWithGoogle}
-                disabled={authLoading || googleLoading}
-              >
-                {googleLoading ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1769aa] border-t-transparent" />
-                    Connecting with Google...
-                  </span>
-                ) : (
-                  <>
-                    <GoogleMark />
-                    Continue with Google
-                  </>
-                )}
-              </button>
-
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <button
-                  className="rounded bg-[#1769aa] px-4 py-2 font-bold text-white transition hover:bg-[#0b5b98] disabled:cursor-not-allowed disabled:opacity-60"
-                  type="button"
-                  disabled={authLoading || googleLoading}
-                  onClick={authMode === "login" ? login : register}
-                >
-                  {authLoading ? "Please wait..." : authMode === "login" ? "Login" : "Create account"}
-                </button>
-                <button
-                  className="rounded border border-[#c8d6e6] px-4 py-2 font-bold text-[#33516e] transition hover:bg-[#eef4fb] disabled:cursor-not-allowed disabled:opacity-60"
-                  type="button"
-                  disabled={authLoading || googleLoading}
-                  onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}
-                >
-                  {authMode === "login" ? "Register" : "Back to login"}
-                </button>
-              </div>
-            </>
-          )}
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <button
+              className="rounded bg-[#1769aa] px-4 py-2 font-bold text-white transition hover:bg-[#0b5b98] disabled:cursor-not-allowed disabled:opacity-60"
+              type="button"
+              disabled={authLoading || googleLoading}
+              onClick={authMode === "login" ? login : register}
+            >
+              {authLoading ? "Please wait..." : authMode === "login" ? "Login" : "Create account"}
+            </button>
+            <button
+              className="rounded border border-[#c8d6e6] px-4 py-2 font-bold text-[#33516e] transition hover:bg-[#eef4fb] disabled:cursor-not-allowed disabled:opacity-60"
+              type="button"
+              disabled={authLoading || googleLoading}
+              onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}
+            >
+              {authMode === "login" ? "Register" : "Back to login"}
+            </button>
+          </div>
 
           {authMessage ? (
             <p className={`mt-4 text-sm font-bold ${authError ? "text-red-700" : "text-[#52637a]"}`}>{authMessage}</p>
@@ -1074,10 +938,6 @@ function getFriendlyAuthError(message: string, fallback: string) {
 
   if (normalized.includes("invalid login credentials")) {
     return "Invalid email or password. Please check and try again.";
-  }
-
-  if (normalized.includes("email not confirmed")) {
-    return "Please confirm your email before logging in.";
   }
 
   if (normalized.includes("user already registered")) {
