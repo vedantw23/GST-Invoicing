@@ -461,8 +461,8 @@ export function InvoiceApp() {
   if (!user) {
     return (
       <section className="grid min-h-screen place-items-center px-6 py-10">
-        <div className="w-full max-w-md rounded-lg border border-[#d6e2f0] bg-white p-8 shadow-[0_18px_45px_rgba(31,73,125,0.12)]">
-          <div className="mb-6 flex items-center gap-4">
+        <div className="w-full max-w-md rounded-lg border border-[#d6e2f0] bg-white p-5 shadow-[0_18px_45px_rgba(31,73,125,0.12)] sm:p-8">
+          <div className="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <img className="h-16 w-16 rounded-lg border border-[#d6e2f0] object-contain p-1" src={logoUrl} alt="AAKAR solutions logo" />
             <div>
               <div className="text-2xl font-bold text-[#0b3f70]">AAKAR solutions</div>
@@ -562,7 +562,7 @@ export function InvoiceApp() {
           ) : null}
 
           <div className="mt-6 border-t border-[#e2eaf3] pt-4 text-center text-xs text-[#52637a]">
-            <p>© 2024 AAKAR solutions. All rights reserved.</p>
+            <p>&copy; 2024 AAKAR solutions. All rights reserved.</p>
             <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2 font-bold">
               <a className="hover:text-[#0b3f70]" href="#">Privacy Policy</a>
               <a className="hover:text-[#0b3f70]" href="#">Terms of Service</a>
@@ -576,8 +576,8 @@ export function InvoiceApp() {
 
   return (
     <>
-      <main className="mx-auto my-8 w-[min(1180px,calc(100%-48px))] border border-[#d6e2f0] bg-white shadow-[0_18px_45px_rgba(31,73,125,0.12)]">
-        <header className="flex items-start justify-between gap-8 border-b-4 border-[#1769aa] px-9 py-8">
+      <main className="mx-auto my-4 w-[min(1180px,calc(100%-16px))] overflow-hidden border border-[#d6e2f0] bg-white shadow-[0_18px_45px_rgba(31,73,125,0.12)] sm:my-6 sm:w-[min(1180px,calc(100%-32px))] lg:my-8 lg:w-[min(1180px,calc(100%-48px))]">
+        <header className="flex flex-col gap-6 border-b-4 border-[#1769aa] px-4 py-5 sm:px-6 sm:py-6 lg:flex-row lg:items-start lg:justify-between lg:gap-8 lg:px-9 lg:py-8">
           <div className="flex items-center gap-4">
             <img className="h-24 w-24 rounded-lg border border-[#d6e2f0] object-contain p-1" src={logoUrl} alt="AAKAR solutions logo" />
             <div>
@@ -585,7 +585,7 @@ export function InvoiceApp() {
               <div className="mt-1 text-sm font-bold uppercase text-[#52637a]">GST Invoice</div>
             </div>
           </div>
-          <div className="grid min-w-80 gap-3">
+          <div className="grid w-full gap-3 lg:w-[400px]">
             <Field label="Invoice No.">
               <input className={inputClass} value={invoiceNumber} readOnly />
             </Field>
@@ -645,8 +645,8 @@ export function InvoiceApp() {
 
         <section className={sectionClass}>
           <SectionTitle>Line Items</SectionTitle>
-          <div className="overflow-x-auto">
-            <table className="mb-4 w-full table-fixed border-collapse text-sm">
+          <div className="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+            <table className="mb-4 min-w-[980px] w-full table-fixed border-collapse text-sm">
               <thead className="bg-[#1769aa] text-left text-xs uppercase text-white">
                 <tr>
                   {["#", "Service / Description", "HSN/SAC", "Qty", "Rate", "Disc %", "Taxable", "GST", "Total", "Action"].map((head) => (
@@ -682,10 +682,10 @@ export function InvoiceApp() {
               </tbody>
             </table>
           </div>
-          <button className={primaryButtonClass} type="button" onClick={() => setItems([...items, createItem()])}>+ Add Row</button>
+          <button className={`${primaryButtonClass} w-full sm:w-auto`} type="button" onClick={() => setItems([...items, createItem()])}>+ Add Row</button>
         </section>
 
-        <section className="grid grid-cols-[1fr_360px] gap-8 border-b border-[#e2eaf3] px-9 py-7">
+        <section className="grid grid-cols-1 gap-6 border-b border-[#e2eaf3] px-4 py-5 sm:px-6 sm:py-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8 lg:px-9 lg:py-7">
           <div>
             <SectionTitle>GST Settings</SectionTitle>
             <div className="mb-4 grid gap-3">
@@ -730,15 +730,15 @@ export function InvoiceApp() {
           </div>
           <div>
             <SectionTitle>Actions</SectionTitle>
-            <div className="flex gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <button className={primaryButtonClass} type="button" onClick={downloadInvoice}>Download Invoice</button>
             </div>
           </div>
         </section>
 
-        <section className="px-9 py-7">
+        <section className="px-4 py-5 sm:px-6 sm:py-6 lg:px-9 lg:py-7">
           <div className="flex justify-end">
-            <button className={secondaryButtonClass} type="button" onClick={logout}>
+            <button className={`${secondaryButtonClass} w-full sm:w-auto`} type="button" onClick={logout}>
               Logout
             </button>
           </div>
@@ -763,8 +763,8 @@ export function InvoiceApp() {
 
 const inputClass = "min-w-0 w-full rounded border border-[#c8d6e6] bg-white px-3 py-2 text-[#172033] outline-none focus:border-[#1769aa] focus:ring-4 focus:ring-[#1769aa]/10";
 const textareaClass = `${inputClass} min-h-24 resize-y`;
-const sectionClass = "border-b border-[#e2eaf3] px-9 py-7";
-const sectionGridClass = `${sectionClass} grid grid-cols-2 gap-8`;
+const sectionClass = "border-b border-[#e2eaf3] px-4 py-5 sm:px-6 sm:py-6 lg:px-9 lg:py-7";
+const sectionGridClass = `${sectionClass} grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8`;
 const primaryButtonClass = "rounded border border-[#1769aa] bg-[#1769aa] px-4 py-2 font-bold text-white hover:bg-[#0b5b98]";
 const secondaryButtonClass = "rounded border border-[#c8d6e6] bg-white px-4 py-2 font-bold text-[#33516e] hover:bg-[#eef4fb]";
 const moneyCellClass = "whitespace-nowrap border-b border-[#e2eaf3] p-2 font-bold text-[#0b3f70]";
@@ -779,7 +779,7 @@ function Field({ children, label }: { children: React.ReactNode; label: string }
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-4 text-lg font-bold text-[#0b3f70]">{children}</h2>;
+  return <h2 className="mb-4 text-base font-bold text-[#0b3f70] sm:text-lg">{children}</h2>;
 }
 
 function Radio({ checked, hint, label, onChange }: { checked: boolean; hint: string; label: string; onChange: () => void }) {
@@ -801,7 +801,7 @@ function SummaryCard({
   summary: ReturnType<typeof useInvoiceSummaryShape>;
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-[#d6e2f0]">
+    <div className="overflow-hidden rounded-lg border border-[#d6e2f0] text-sm">
       <SummaryRow label="Subtotal" value={formatCurrency(summary.subtotal)} />
       <SummaryRow label="Discount" value={formatCurrency(summary.discount)} />
       <SummaryRow label="Taxable Value" value={formatCurrency(summary.taxable)} />
