@@ -949,12 +949,25 @@ export function InvoiceApp() {
     void persistInvoice();
     const phoneDigits = whatsAppPhone.replace(/\D/g, "");
     const whatsappUrl = `https://wa.me/${phoneDigits}`;
-    const whatsappTab = window.open(whatsappUrl, "_blank");
+    const testFile = new File([""], "invoice.pdf", { type: "application/pdf" });
+    const canSharePdf = typeof navigator.share === "function"
+      && typeof navigator.canShare === "function"
+      && navigator.canShare({ files: [testFile] });
+    const whatsappTab = canSharePdf ? null : window.open(whatsappUrl, "_blank");
     if (whatsappTab) whatsappTab.opener = null;
+    let generatedPdf: Blob | null = null;
     try {
       const pdf = await createInvoicePdf();
       if (!pdf) return;
       const blob = pdf.output("blob");
+      generatedPdf = blob;
+      if (canSharePdf) {
+        const file = new File([blob], `${invoiceNumber}.pdf`, { type: "application/pdf" });
+        await navigator.share({ files: [file], title: `Invoice ${invoiceNumber}` });
+        setWhatsAppOpen(false);
+        setCopyMessage("PDF shared. Choose WhatsApp and a recipient in the share sheet.");
+        return;
+      }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = `${invoiceNumber}.pdf`;
@@ -965,7 +978,25 @@ export function InvoiceApp() {
         ? "WhatsApp opened and the invoice PDF downloaded. Attach the PDF in the chat before sending."
         : "Invoice PDF downloaded. Allow pop-ups to open WhatsApp, then attach the PDF before sending.");
     } catch (error) {
-      setCopyMessage(error instanceof Error ? error.message : "Could not prepare the WhatsApp invoice.");
+      if (error instanceof Error && error.name === "AbortError") {
+        setCopyMessage("Sharing was cancelled.");
+      } else {
+        if (generatedPdf) {
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(generatedPdf);
+          link.download = `${invoiceNumber}.pdf`;
+          link.click();
+          window.setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
+          if (!whatsappTab) {
+            const fallbackTab = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+            if (fallbackTab) fallbackTab.opener = null;
+          }
+          setWhatsAppOpen(false);
+          setCopyMessage("PDF downloaded. If WhatsApp did not open, allow pop-ups; then attach the PDF in the chat.");
+        } else {
+          setCopyMessage(error instanceof Error ? error.message : "Could not prepare the WhatsApp invoice.");
+        }
+      }
     }
   }
 
@@ -1563,7 +1594,7 @@ export function InvoiceApp() {
               <div className="grid gap-2">
                 <button type="button" className={`${secondaryButtonClass} w-full`} onClick={() => { setWhatsAppPhone(client.phone ?? ""); setWhatsAppOpen(true); }}>Send via WhatsApp</button>
               </div>
-              <p className="mt-3 text-xs leading-5 text-[#707b75]">WhatsApp opens the recipient chat and downloads the invoice PDF. Attach the downloaded PDF in WhatsApp before sending.</p>
+              <p className="mt-3 text-xs leading-5 text-[#707b75]">On compatible phones, choose WhatsApp in the share sheet to share the PDF. Otherwise WhatsApp opens and the PDF downloads for manual attachment.</p>
             </section>
           </div>
         </aside>
@@ -1591,8 +1622,8 @@ export function InvoiceApp() {
       {whatsAppOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="presentation">
         <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="invoice-whatsapp-title">
           <div className="mb-4 flex items-center justify-between gap-3"><h2 id="invoice-whatsapp-title" className="text-lg font-semibold">Share invoice on WhatsApp</h2><button className={secondaryButtonClass} type="button" onClick={() => setWhatsAppOpen(false)}>Close</button></div>
-          <Field label="Recipient phone (include country code)"><input className={inputClass} type="tel" autoComplete="tel" placeholder="91XXXXXXXXXX" value={whatsAppPhone} onChange={(event) => setWhatsAppPhone(event.target.value)} /></Field>
-          <p className="mt-3 text-xs text-slate-500">If this browser cannot share files, the PDF will download and WhatsApp will open. Attach the downloaded file manually.</p>
+          <Field label="Recipient phone (used in WhatsApp Web fallback)"><input className={inputClass} type="tel" autoComplete="tel" placeholder="91XXXXXXXXXX" value={whatsAppPhone} onChange={(event) => setWhatsAppPhone(event.target.value)} /></Field>
+          <p className="mt-3 text-xs text-slate-500">Compatible phones show a share sheet; choose WhatsApp and then the recipient. WhatsApp Web fallback downloads the PDF for manual attachment.</p>
           <button className={`${primaryButtonClass} mt-4 w-full`} type="button" onClick={() => { void sendInvoiceWhatsApp(); }}>Prepare PDF and open WhatsApp</button>
         </section>
       </div>}
