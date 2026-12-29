@@ -196,10 +196,6 @@ export function InvoiceApp() {
   const [emailStatus, setEmailStatus] = useState("");
   const [whatsAppOpen, setWhatsAppOpen] = useState(false);
   const [whatsAppPhone, setWhatsAppPhone] = useState("");
-  const [shareOpen, setShareOpen] = useState(false);
-  const [shareExpiry, setShareExpiry] = useState("30");
-  const [shareUrl, setShareUrl] = useState("");
-  const [shareStatus, setShareStatus] = useState("");
   const [cloudStatus, setCloudStatus] = useState("");
   const [guestImportId, setGuestImportId] = useState<string | null>(null);
   const [guestImportDismissed, setGuestImportDismissed] = useState(false);
@@ -814,7 +810,7 @@ export function InvoiceApp() {
   function openEmailDialog() {
     setEmailTo(client.email || "");
     setEmailSubject(`Invoice ${invoiceNumber} from ${company.name || "your business"}`);
-    setEmailBody(`Hello ${client.name || ""},\n\nPlease find invoice ${invoiceNumber} attached.\n\n${invoiceShareText()}`);
+    setEmailBody(`Hello ${client.name || ""},\n\nPlease find the invoice PDF attached.`);
     setEmailStatus("");
     setEmailOpen(true);
   }
@@ -998,7 +994,7 @@ export function InvoiceApp() {
     if (!saveInvoice()) return;
     void persistInvoice();
     const phoneDigits = whatsAppPhone.replace(/\D/g, "");
-    const whatsappUrl = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(invoiceShareText())}`;
+    const whatsappUrl = `https://wa.me/${phoneDigits}`;
     const fallbackTab = window.open("about:blank", "_blank");
     if (fallbackTab) fallbackTab.opener = null;
     let shareBlob: Blob | null = null;
@@ -1009,8 +1005,10 @@ export function InvoiceApp() {
       shareBlob = blob;
       const file = new File([blob], `${invoiceNumber}.pdf`, { type: "application/pdf" });
       if (navigator.canShare?.({ files: [file] }) && navigator.share) {
-        await navigator.share({ files: [file], title: `Invoice ${invoiceNumber}`, text: invoiceShareText() });
+        await navigator.share({ files: [file], title: `Invoice ${invoiceNumber}` });
         fallbackTab?.close();
+        setWhatsAppOpen(false);
+        setCopyMessage("Invoice PDF shared using the device share sheet.");
         return;
       }
       const link = document.createElement("a");
@@ -1038,41 +1036,6 @@ export function InvoiceApp() {
         if (fallbackTab) fallbackTab.close();
         setCopyMessage(error instanceof Error ? error.message : "Could not prepare the WhatsApp invoice.");
       }
-    }
-  }
-
-  async function createShareLink() {
-    if (!saveInvoice()) return;
-    setShareStatus("");
-    try {
-      await persistInvoice();
-      const token = await accessToken();
-      if (!token) throw new Error("Your session has expired. Sign in again.");
-      const response = await fetch("/api/invoices/share", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ invoiceNumber, expiresInDays: shareExpiry === "never" ? "never" : Number(shareExpiry) }),
-      });
-      const result = await response.json() as { url?: string; error?: string; expiresAt?: string | null };
-      if (!response.ok || !result.url) throw new Error(result.error || "Could not create the share link.");
-      setShareUrl(result.url);
-      setShareStatus(result.expiresAt ? `Link expires ${new Date(result.expiresAt).toLocaleString()}.` : "Link does not expire.");
-    } catch (error) {
-      setShareStatus(error instanceof Error ? error.message : "Could not create the share link.");
-    }
-  }
-
-  async function revokeShareLink() {
-    try {
-      const token = await accessToken();
-      if (!token) throw new Error("Your session has expired. Sign in again.");
-      const response = await fetch(`/api/invoices/share/${encodeURIComponent(invoiceNumber)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error || "Could not revoke link.");
-      setShareUrl("");
-      setShareStatus("Share link revoked.");
-    } catch (error) {
-      setShareStatus(error instanceof Error ? error.message : "Could not revoke link.");
     }
   }
 
@@ -1670,9 +1633,8 @@ export function InvoiceApp() {
               <div className="grid gap-2">
                 <button type="button" className={`${primaryButtonClass} w-full`} onClick={() => guestMode ? setCloudStatus("Sign in to send invoice emails. WhatsApp sharing remains available in Guest Mode.") : openEmailDialog()}>Send via Email</button>
                 <button type="button" className={`${secondaryButtonClass} w-full`} onClick={() => { setWhatsAppPhone(client.phone ?? ""); setWhatsAppOpen(true); }}>Send via WhatsApp</button>
-                <button type="button" className={`${secondaryButtonClass} w-full`} onClick={() => guestMode ? setCloudStatus("Sign in to create secure invoice links.") : (setShareStatus(""), setShareOpen(true))}>Create share link</button>
               </div>
-              <p className="mt-3 text-xs leading-5 text-[#707b75]">Email sends a PDF attachment through Resend. WhatsApp shares a PDF when supported; otherwise it downloads the PDF for manual attachment.</p>
+              <p className="mt-3 text-xs leading-5 text-[#707b75]">Email sends the generated invoice PDF as an attachment. WhatsApp shares the PDF when supported; otherwise download and attach it manually.</p>
             </section>
           </div>
         </aside>
@@ -1713,18 +1675,6 @@ export function InvoiceApp() {
           <Field label="Recipient phone (include country code)"><input className={inputClass} type="tel" autoComplete="tel" placeholder="91XXXXXXXXXX" value={whatsAppPhone} onChange={(event) => setWhatsAppPhone(event.target.value)} /></Field>
           <p className="mt-3 text-xs text-slate-500">If this browser cannot share files, the PDF will download and WhatsApp will open. Attach the downloaded file manually.</p>
           <button className={`${primaryButtonClass} mt-4 w-full`} type="button" onClick={() => { void sendInvoiceWhatsApp(); }}>Prepare PDF and open WhatsApp</button>
-        </section>
-      </div>}
-
-      {shareOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="presentation">
-        <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="invoice-share-title">
-          <div className="mb-4 flex items-center justify-between gap-3"><h2 id="invoice-share-title" className="text-lg font-semibold">Share invoice securely</h2><button className={secondaryButtonClass} type="button" onClick={() => setShareOpen(false)}>Close</button></div>
-          <p className="mb-3 text-sm text-slate-600">Anyone with this link can view the invoice. The link is read-only and can be revoked.</p>
-          <Field label="Link expiration"><select className={inputClass} value={shareExpiry} onChange={(event) => setShareExpiry(event.target.value)}><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">365 days</option><option value="never">Never</option></select></Field>
-          <button className={`${primaryButtonClass} mt-4 w-full`} type="button" onClick={() => { void createShareLink(); }}>Create link</button>
-          {shareUrl && <div className="mt-3 flex gap-2"><input className={inputClass} aria-label="Invoice share link" readOnly value={shareUrl} /><button className={secondaryButtonClass} type="button" onClick={() => { void navigator.clipboard.writeText(shareUrl).then(() => setShareStatus("Link copied."), () => setShareStatus("Could not copy link.")); }}>Copy</button></div>}
-          <button className={`${secondaryButtonClass} mt-2 w-full`} type="button" onClick={() => { void revokeShareLink(); }}>Revoke active link</button>
-          {shareStatus && <p className="mt-3 text-sm" role="status">{shareStatus}</p>}
         </section>
       </div>}
 
