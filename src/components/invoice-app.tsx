@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase";
 import { calculateInvoiceItems, calculateInvoiceTotals, numberToIndianWords } from "@/lib/invoice-calculations";
@@ -188,12 +188,6 @@ export function InvoiceApp() {
   const [itemSearch, setItemSearch] = useState("");
   const [editorSection, setEditorSection] = useState<"invoice" | "items">("invoice");
   const [copyMessage, setCopyMessage] = useState("");
-  const [emailOpen, setEmailOpen] = useState(false);
-  const [emailTo, setEmailTo] = useState("");
-  const [emailSubject, setEmailSubject] = useState("");
-  const [emailBody, setEmailBody] = useState("");
-  const [emailBusy, setEmailBusy] = useState(false);
-  const [emailStatus, setEmailStatus] = useState("");
   const [whatsAppOpen, setWhatsAppOpen] = useState(false);
   const [whatsAppPhone, setWhatsAppPhone] = useState("");
   const [cloudStatus, setCloudStatus] = useState("");
@@ -807,14 +801,6 @@ export function InvoiceApp() {
     }
   }
 
-  function openEmailDialog() {
-    setEmailTo(client.email || "");
-    setEmailSubject(`Invoice ${invoiceNumber} from ${company.name || "your business"}`);
-    setEmailBody(`Hello ${client.name || ""},\n\nPlease find the invoice PDF attached.`);
-    setEmailStatus("");
-    setEmailOpen(true);
-  }
-
   function persistCatalogue(next: CatalogueItem[]) {
     setCatalogue(next);
     storageSet(catalogueKey, next);
@@ -958,84 +944,28 @@ export function InvoiceApp() {
     setInvoiceNumber(generateInvoiceNumber(newDate));
   }
 
-  async function sendInvoiceEmail(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!saveInvoice()) return;
-    setEmailBusy(true);
-    setEmailStatus("");
-    try {
-      await persistInvoice();
-      const pdf = await createInvoicePdf();
-      if (!pdf) throw new Error("Could not generate the invoice PDF.");
-      const bytes = new Uint8Array(pdf.output("arraybuffer"));
-      if (bytes.length > 2_500_000) throw new Error("This invoice PDF is too large to email from the current deployment. Download it and attach it manually.");
-      let binary = "";
-      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-      }
-      const token = await accessToken();
-      if (!token) throw new Error("Your session has expired. Sign in again.");
-      const response = await fetch("/api/invoices/email", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ invoiceNumber, to: emailTo, subject: emailSubject, message: emailBody, pdfBase64: btoa(binary) }),
-      });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error || "Email provider could not accept the message.");
-      setEmailStatus("Email accepted by Resend for delivery.");
-    } catch (error) {
-      setEmailStatus(error instanceof Error ? error.message : "Could not send the invoice email.");
-    } finally {
-      setEmailBusy(false);
-    }
-  }
-
   async function sendInvoiceWhatsApp() {
     if (!saveInvoice()) return;
     void persistInvoice();
     const phoneDigits = whatsAppPhone.replace(/\D/g, "");
     const whatsappUrl = `https://wa.me/${phoneDigits}`;
-    const fallbackTab = window.open("about:blank", "_blank");
-    if (fallbackTab) fallbackTab.opener = null;
-    let shareBlob: Blob | null = null;
+    const whatsappTab = window.open(whatsappUrl, "_blank");
+    if (whatsappTab) whatsappTab.opener = null;
     try {
       const pdf = await createInvoicePdf();
-      if (!pdf) { fallbackTab?.close(); return; }
+      if (!pdf) return;
       const blob = pdf.output("blob");
-      shareBlob = blob;
-      const file = new File([blob], `${invoiceNumber}.pdf`, { type: "application/pdf" });
-      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
-        await navigator.share({ files: [file], title: `Invoice ${invoiceNumber}` });
-        fallbackTab?.close();
-        setWhatsAppOpen(false);
-        setCopyMessage("Invoice PDF shared using the device share sheet.");
-        return;
-      }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = `${invoiceNumber}.pdf`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
-      if (fallbackTab) fallbackTab.location.href = whatsappUrl;
-      else window.open(whatsappUrl, "_blank", "noopener,noreferrer");
       setWhatsAppOpen(false);
-      setCopyMessage("PDF downloaded. Attach it manually in WhatsApp; WhatsApp links cannot attach files.");
+      setCopyMessage(whatsappTab
+        ? "WhatsApp opened and the invoice PDF downloaded. Attach the PDF in the chat before sending."
+        : "Invoice PDF downloaded. Allow pop-ups to open WhatsApp, then attach the PDF before sending.");
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") { fallbackTab?.close(); return; }
-      if (shareBlob) {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(shareBlob);
-        link.download = `${invoiceNumber}.pdf`;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
-        if (fallbackTab) fallbackTab.location.href = whatsappUrl;
-        else window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-        setWhatsAppOpen(false);
-        setCopyMessage("PDF downloaded. Attach it manually in WhatsApp; WhatsApp links cannot attach files.");
-      } else {
-        if (fallbackTab) fallbackTab.close();
-        setCopyMessage(error instanceof Error ? error.message : "Could not prepare the WhatsApp invoice.");
-      }
+      setCopyMessage(error instanceof Error ? error.message : "Could not prepare the WhatsApp invoice.");
     }
   }
 
@@ -1631,10 +1561,9 @@ export function InvoiceApp() {
             </section>
             <section className="rounded-lg border border-[#d8dfe7] bg-white p-4 shadow-sm">
               <div className="grid gap-2">
-                <button type="button" className={`${primaryButtonClass} w-full`} onClick={() => guestMode ? setCloudStatus("Sign in to send invoice emails. WhatsApp sharing remains available in Guest Mode.") : openEmailDialog()}>Send via Email</button>
                 <button type="button" className={`${secondaryButtonClass} w-full`} onClick={() => { setWhatsAppPhone(client.phone ?? ""); setWhatsAppOpen(true); }}>Send via WhatsApp</button>
               </div>
-              <p className="mt-3 text-xs leading-5 text-[#707b75]">Email sends the generated invoice PDF as an attachment. WhatsApp shares the PDF when supported; otherwise download and attach it manually.</p>
+              <p className="mt-3 text-xs leading-5 text-[#707b75]">WhatsApp opens the recipient chat and downloads the invoice PDF. Attach the downloaded PDF in WhatsApp before sending.</p>
             </section>
           </div>
         </aside>
@@ -1658,16 +1587,6 @@ export function InvoiceApp() {
           {savedInvoices.filter((invoice) => `${invoice.invoiceNumber} ${invoice.client.name}`.toLowerCase().includes(invoiceSearch.toLowerCase())).length ? <div className="overflow-x-auto rounded-xl border border-[#e8ecea]"><table className="w-full min-w-[600px] border-collapse text-sm"><thead className="bg-[#f7f9f8] text-left text-xs uppercase text-[#65716b]"><tr><th className="p-3">Invoice</th><th className="p-3">Customer</th><th className="p-3">Date</th><th className="p-3">Total</th><th className="p-3">Action</th></tr></thead><tbody>{savedInvoices.filter((invoice) => `${invoice.invoiceNumber} ${invoice.client.name}`.toLowerCase().includes(invoiceSearch.toLowerCase())).map((invoice) => <tr className="border-t border-[#edf0ee] hover:bg-[#fbfcfb]" key={invoice.invoiceNumber}><td className="p-3 font-semibold">{invoice.invoiceNumber}</td><td className="p-3">{invoice.client.name}</td><td className="p-3">{invoice.invoiceDate}</td><td className="p-3 font-semibold">{formatCurrency(invoice.totals?.grandTotal ?? calculateInvoiceTotals(calculateInvoiceItems(invoice.items, invoice.gstRate), invoice.gstMode, invoice.roundOff).grandTotal)}</td><td className="p-3"><button className={secondaryButtonClass} type="button" onClick={() => openInvoice(invoice)}>Edit</button></td></tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-[#dce5df] px-5 py-14 text-center"><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-[#e6f6ef] text-[#16845b]"><span aria-hidden="true">▤</span></div><h2 className="font-semibold text-[#26312b]">{invoiceSearch ? "No matching invoices" : "Start your invoice list"}</h2><p className="mt-1 text-sm text-[#707b75]">{invoiceSearch ? "Try another invoice number or customer name." : "Create an invoice to keep a copy in this browser."}</p>{!invoiceSearch && <button className={`${primaryButtonClass} mt-4`} type="button" onClick={startNewInvoice}>Create your first invoice</button>}</div>}
         </main>
       )}
-
-      {emailOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="presentation">
-        <form className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="invoice-email-title" onSubmit={sendInvoiceEmail}>
-          <div className="mb-4 flex items-center justify-between gap-3"><h2 id="invoice-email-title" className="text-lg font-semibold">Email invoice PDF</h2><button className={secondaryButtonClass} type="button" onClick={() => setEmailOpen(false)}>Close</button></div>
-          <div className="grid gap-3"><Field label="Recipient email"><input className={inputClass} type="email" required value={emailTo} onChange={(event) => setEmailTo(event.target.value)} /></Field><Field label="Subject"><input className={inputClass} required maxLength={180} value={emailSubject} onChange={(event) => setEmailSubject(event.target.value)} /></Field><Field label="Message"><textarea className={textareaClass} value={emailBody} onChange={(event) => setEmailBody(event.target.value)} /></Field></div>
-          <p className="mt-3 text-xs text-slate-500">The generated PDF is attached. Sending requires configured Resend credentials and a verified sender.</p>
-          {emailStatus && <p className="mt-3 text-sm" role="status">{emailStatus}</p>}
-          <button className={`${primaryButtonClass} mt-4 w-full`} type="submit" disabled={emailBusy}>{emailBusy ? "Sending..." : "Send invoice"}</button>
-        </form>
-      </div>}
 
       {whatsAppOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="presentation">
         <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="invoice-whatsapp-title">
