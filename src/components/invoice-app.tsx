@@ -1575,7 +1575,7 @@ export function InvoiceApp() {
             <section className="rounded-lg border border-[#d8dfe7] bg-white p-4 shadow-sm">
               <h2 className="mb-3 font-semibold text-[#26312b]">Download</h2>
               <div className="grid gap-2">
-                <button type="button" className={`${primaryButtonClass} w-full`} onClick={downloadInvoice}>Download PDF</button>
+                <button type="button" className={`${primaryButtonClass} w-full`} style={{ backgroundColor: themeColor, borderColor: themeColor, color: readableTextColor(themeColor) }} onClick={downloadInvoice}>Download PDF</button>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" className={secondaryButtonClass} onClick={downloadInvoiceDocx}>Download DOCX</button>
                   <button type="button" className={secondaryButtonClass} onClick={downloadInvoicePng}>Download PNG</button>
@@ -1602,7 +1602,7 @@ export function InvoiceApp() {
 
         <section className="px-4 py-5 sm:px-6 sm:py-6 lg:px-9 lg:py-7">
           <div className="flex flex-wrap justify-end gap-3">
-            <button className={`${primaryButtonClass} w-full sm:w-auto`} type="button" onClick={downloadInvoice}>
+            <button className={`${primaryButtonClass} w-full sm:w-auto`} type="button" style={{ backgroundColor: themeColor, borderColor: themeColor, color: readableTextColor(themeColor) }} onClick={downloadInvoice}>
               Download PDF
             </button>
             <button className={`${secondaryButtonClass} w-full sm:w-auto`} type="button" onClick={guestMode ? leaveGuestModeForAuth : logout}>
