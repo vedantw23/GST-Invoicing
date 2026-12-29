@@ -1352,7 +1352,7 @@ export function InvoiceApp() {
           </button>
 
           <div className="mt-6 border-t border-[#e2eaf3] pt-4 text-center text-xs text-[#52637a]">
-            <p>&copy; 2024 AAKAR solutions. All rights reserved.</p>
+            <p>&copy; 2026 AAKAR solutions. All rights reserved.</p>
             <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2 font-bold">
               <a className="hover:text-[#0b3f70]" href="#">Privacy Policy</a>
               <a className="hover:text-[#0b3f70]" href="#">Terms of Service</a>
